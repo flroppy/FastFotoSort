@@ -48,8 +48,11 @@ def extract_date_from_filename(filename):
 
     Returns:
         String in format YY-MM-01 where YY may be the closest decade and for undefined month 01 is returned.
+        Second thing returned is a boolean that is True if only accurate to the decade or False otherwise
+
         None, None is returned if regex doesn't find date in the filename.
     """
+    # Matches Epson's FastFoto Format that sometimes has year month but other times has only decades
     match = re.search(r'(\d{4})(s)?(_(\d{2}|\w+?)_)?.*(\d{4})', filename)
     if match:
         year = match.group(1)
@@ -60,13 +63,11 @@ def extract_date_from_filename(filename):
                 month = f"{month_to_num[month]:02}"
             else:
                 month = '01'
+        # I know this is a stupid way to do this but it's what ChatGPT did and it works
         return f"{decade}-{month}-01", bool(match.group(2))
+
     print("File does not match FastFoto pattern")
     return None, None
-
-#    def hash_file(filename):
-#        img = Image(filename)
-#        return img.signature()
 
 def save_image_with_metadata(src_path, dest_path, date):
     """save_image_with_metadata.
@@ -119,29 +120,39 @@ def process_folder(input_folder, output_folder):
         output_folder: Full output path directory
     """
     for root, _, files in os.walk(input_folder):
-        print(f"Checking directory: {root}")  # Debugging statement
+        print(f"Checking directory: {root}")
         for filename in files:
             if filename.endswith('.jpg'):
-                print(f"Processing file: {filename}")  # Debugging statement
+                print(f"Processing file: {filename}") 
                 date_str,decade = extract_date_from_filename(filename)
                 if date_str:
                     date = datetime.strptime(date_str, '%Y-%m-%d').strftime('%Y:%m:%d %H:%M:%S')
                     year = date_str[:4]
                     month = date_str[5:7]
+
+                    # if only decade accurate put the file in a decade folder to make it clear
                     if decade:
                         structured_folder = os.path.join(output_folder, str(year)+'s')
                     else:
                         structured_folder = os.path.join(output_folder, year, month)
+
+                    # Make dir if doesn't exist
                     os.makedirs(structured_folder, exist_ok=True)
 
+                    # Generate first attempt at filename
                     dest_filename = os.path.join(structured_folder, filename)
+
+                    # Check for conflicts
                     if os.path.exists(dest_filename):
                         count = 2
                         while True:
                             new_dest_filename = f"{os.path.splitext(dest_filename)[0]}-{count:02d}.jpg"
+                            # Iterate through filename and other previous conflicts to ensure file is not a duplicate
                             if not os.path.exists(new_dest_filename):
+                                # Write to disk as I had issues where it would show as not duplicate when using source file as reference
                                 save_image_with_metadata(os.path.join(root, filename), new_dest_filename, date)
                                 flag = False
+                                # Check all name conflict files to see if any are duplicates
                                 for c in range(1,count):
                                     if c==1:
                                         if is_duplicate(dest_filename, new_dest_filename):
@@ -158,6 +169,8 @@ def process_folder(input_folder, output_folder):
                             count += 1
                     else:
                         save_image_with_metadata(os.path.join(root, filename), dest_filename, date)
+                else:
+                    print(f"Skipped non FastFoto file {filename}")
 
 if __name__ == "__main__":
     # Parse Arguments
