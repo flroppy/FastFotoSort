@@ -1,4 +1,3 @@
-
 import os
 import re
 from datetime import datetime
@@ -7,7 +6,6 @@ from PIL import ImageChops
 
 import piexif
 import numpy as np
-#import hashlib
 import calendar
 import argparse
 from pathlib import Path
